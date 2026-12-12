@@ -1,0 +1,17 @@
+# Python bytecode and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Raw downloaded SpamAssassin archives and extracted individual email files
+# (The consolidated CSV dataset data/spamassassin_emails.csv is retained)
+data/spamassassin/
+
+# IDE / OS artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,102 @@
+{
+  "models": {
+    "Multinomial Naive Bayes": {
+      "accuracy": 0.9610678531701891,
+      "precision": 0.9733727810650887,
+      "recall": 0.9267605633802817,
+      "f1_score": 0.9494949494949495,
+      "confusion_matrix": [
+        [
+          535,
+          9
+        ],
+        [
+          26,
+          329
+        ]
+      ],
+      "tn": 535,
+      "fp": 9,
+      "fn": 26,
+      "tp": 329,
+      "classification_report_text": "              precision    recall  f1-score   support\n\n     Ham (0)     0.9537    0.9835    0.9683       544\n    Spam (1)     0.9734    0.9268    0.9495       355\n\n    accuracy                         0.9611       899\n   macro avg     0.9635    0.9551    0.9589       899\nweighted avg     0.9614    0.9611    0.9609       899\n",
+      "classification_report_dict": {
+        "Ham (0)": {
+          "precision": 0.9536541889483066,
+          "recall": 0.9834558823529411,
+          "f1-score": 0.9683257918552036,
+          "support": 544.0
+        },
+        "Spam (1)": {
+          "precision": 0.9733727810650887,
+          "recall": 0.9267605633802817,
+          "f1-score": 0.9494949494949495,
+          "support": 355.0
+        },
+        "accuracy": 0.9610678531701891,
+        "macro avg": {
+          "precision": 0.9635134850066976,
+          "recall": 0.9551082228666115,
+          "f1-score": 0.9589103706750766,
+          "support": 899.0
+        },
+        "weighted avg": {
+          "precision": 0.9614407297730648,
+          "recall": 0.9610678531701891,
+          "f1-score": 0.9608898084982623,
+          "support": 899.0
+        }
+      }
+    },
+    "Multi-Layer Perceptron (MLP)": {
+      "accuracy": 0.985539488320356,
+      "precision": 0.9942196531791907,
+      "recall": 0.9690140845070423,
+      "f1_score": 0.9814550641940085,
+      "confusion_matrix": [
+        [
+          542,
+          2
+        ],
+        [
+          11,
+          344
+        ]
+      ],
+      "tn": 542,
+      "fp": 2,
+      "fn": 11,
+      "tp": 344,
+      "classification_report_text": "              precision    recall  f1-score   support\n\n     Ham (0)     0.9801    0.9963    0.9881       544\n    Spam (1)     0.9942    0.9690    0.9815       355\n\n    accuracy                         0.9855       899\n   macro avg     0.9872    0.9827    0.9848       899\nweighted avg     0.9857    0.9855    0.9855       899\n",
+      "classification_report_dict": {
+        "Ham (0)": {
+          "precision": 0.9801084990958409,
+          "recall": 0.9963235294117647,
+          "f1-score": 0.9881494986326345,
+          "support": 544.0
+        },
+        "Spam (1)": {
+          "precision": 0.9942196531791907,
+          "recall": 0.9690140845070423,
+          "f1-score": 0.9814550641940085,
+          "support": 355.0
+        },
+        "accuracy": 0.985539488320356,
+        "macro avg": {
+          "precision": 0.9871640761375158,
+          "recall": 0.9826688069594035,
+          "f1-score": 0.9848022814133215,
+          "support": 899.0
+        },
+        "weighted avg": {
+          "precision": 0.9856807568261958,
+          "recall": 0.985539488320356,
+          "f1-score": 0.9855059789154907,
+          "support": 899.0
+        }
+      }
+    }
+  },
+  "error_analysis": "False Positives (FP) vs. False Negatives (FN) in Email Spam Detection:\n- False Positive (FP): A legitimate Ham email (actual=0) misclassified as Spam (predicted=1).\n  Impact: Important personal or work emails may be routed away from the inbox into Spam.\n- False Negative (FN): A Spam email (actual=1) misclassified as Ham (predicted=0).\n  Impact: Unwanted promotional, phishing, or malicious spam slips into the user's inbox.\n\nObserved Error Counts on the Holdout Test Set:\n- Multinomial Naive Bayes: FP = 9 / 544 ham emails (1.65% false alarm rate), FN = 26 / 355 spam emails (7.32% missed spam rate).\n- Multi-Layer Perceptron (MLP): FP = 2 / 544 ham emails (0.37% false alarm rate), FN = 11 / 355 spam emails (3.10% missed spam rate).",
+  "model_comparison_analysis": "Model Performance Comparison & Analysis:\n- Better-performing model on this test set: Multi-Layer Perceptron (MLP) (F1-score=0.9815, Accuracy=0.9855, Precision=0.9942, Recall=0.9690) compared to Multinomial Naive Bayes (F1-score=0.9495, Accuracy=0.9611, Precision=0.9734, Recall=0.9268).\n- Observed margin: +0.0320 F1-score and +0.0245 Accuracy, with FP=2 vs. 9 and FN=11 vs. 26.\n- Why performance can differ without assuming a universal winner:\n  * Multinomial Naive Bayes assumes conditional independence among TF-IDF n-grams. It has low variance, trains almost instantaneously, and can outperform neural networks on smaller datasets or when individual token frequencies strongly separate Spam and Ham.\n  * Multi-Layer Perceptron (MLP) learns non-linear combinations of TF-IDF features across its two ReLU hidden layers. When enough diverse training emails are available, it can capture multi-word interactions and subtle context that Naive Bayes' independence assumption misses\u2014though on smaller or noisier corpora it can overfit or lose to Naive Bayes.\n  * Here, the SpamAssassin training set (~3.6k emails) provided enough signal for the MLP's hidden layers with early stopping to generalize better, reducing misclassifications from 35 total errors down to 13."
+}
