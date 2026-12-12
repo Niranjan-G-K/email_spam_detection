@@ -333,9 +333,9 @@ def main() -> None:
     with st.sidebar:
         st.header("System Overview")
         st.markdown(
-            "- **Dataset:** SpamAssassin Public Corpus\n"
+            "- **Datasets:** SpamAssassin + Enron-Spam Corpora\n"
             "- **Split:** 80% Train / 20% Test\n"
-            "- **Features:** TF-IDF (5,000 n-grams)\n"
+            "- **Features:** TF-IDF (8,000 n-grams)\n"
             "- **Models:** Multinomial NB & MLP (ReLU + Adam)"
         )
         st.divider()

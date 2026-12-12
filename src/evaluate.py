@@ -357,7 +357,7 @@ def explain_better_model(results: Dict[str, Dict[str, Any]]) -> str:
 
     if "MLP" in best_name and f1_diff > 0:
         lines.append(
-            "  * Here, the SpamAssassin training set (~3.6k emails) provided enough signal for the "
+            "  * Here, the training corpus provided enough signal for the "
             "MLP's hidden layers with early stopping to generalize better, reducing misclassifications "
             f"from {other_m['fp'] + other_m['fn']} total errors down to {best_m['fp'] + best_m['fn']}."
         )

@@ -3,43 +3,43 @@ EMAIL SPAM DETECTION SYSTEM - MODEL EVALUATION SUMMARY
 ======================================================================
 
 Performance Comparison Table:
-                       Model  Accuracy  Precision  Recall  F1-Score  TN  FP  FN  TP
-     Multinomial Naive Bayes    0.9611     0.9734  0.9268    0.9495 535   9  26 329
-Multi-Layer Perceptron (MLP)    0.9855     0.9942  0.9690    0.9815 542   2  11 344
+                       Model  Accuracy  Precision  Recall  F1-Score   TN  FP  FN   TP
+     Multinomial Naive Bayes    0.9717     0.9607  0.9799    0.9702 3524 130  65 3174
+Multi-Layer Perceptron (MLP)    0.9852     0.9769  0.9920    0.9844 3578  76  26 3213
 
 ----------------------------------------------------------------------
 Model: Multinomial Naive Bayes
 ----------------------------------------------------------------------
 Confusion Matrix (rows=Actual [Ham=0, Spam=1], cols=Predicted [Ham=0, Spam=1]):
-[[535   9]
- [ 26 329]]
+[[3524  130]
+ [  65 3174]]
 
 Classification Report:
               precision    recall  f1-score   support
 
-     Ham (0)     0.9537    0.9835    0.9683       544
-    Spam (1)     0.9734    0.9268    0.9495       355
+     Ham (0)     0.9819    0.9644    0.9731      3654
+    Spam (1)     0.9607    0.9799    0.9702      3239
 
-    accuracy                         0.9611       899
-   macro avg     0.9635    0.9551    0.9589       899
-weighted avg     0.9614    0.9611    0.9609       899
+    accuracy                         0.9717      6893
+   macro avg     0.9713    0.9722    0.9716      6893
+weighted avg     0.9719    0.9717    0.9717      6893
 
 ----------------------------------------------------------------------
 Model: Multi-Layer Perceptron (MLP)
 ----------------------------------------------------------------------
 Confusion Matrix (rows=Actual [Ham=0, Spam=1], cols=Predicted [Ham=0, Spam=1]):
-[[542   2]
- [ 11 344]]
+[[3578   76]
+ [  26 3213]]
 
 Classification Report:
               precision    recall  f1-score   support
 
-     Ham (0)     0.9801    0.9963    0.9881       544
-    Spam (1)     0.9942    0.9690    0.9815       355
+     Ham (0)     0.9928    0.9792    0.9859      3654
+    Spam (1)     0.9769    0.9920    0.9844      3239
 
-    accuracy                         0.9855       899
-   macro avg     0.9872    0.9827    0.9848       899
-weighted avg     0.9857    0.9855    0.9855       899
+    accuracy                         0.9852      6893
+   macro avg     0.9848    0.9856    0.9852      6893
+weighted avg     0.9853    0.9852    0.9852      6893
 
 ----------------------------------------------------------------------
 False Positives (FP) vs. False Negatives (FN) in Email Spam Detection:
@@ -49,14 +49,14 @@ False Positives (FP) vs. False Negatives (FN) in Email Spam Detection:
   Impact: Unwanted promotional, phishing, or malicious spam slips into the user's inbox.
 
 Observed Error Counts on the Holdout Test Set:
-- Multinomial Naive Bayes: FP = 9 / 544 ham emails (1.65% false alarm rate), FN = 26 / 355 spam emails (7.32% missed spam rate).
-- Multi-Layer Perceptron (MLP): FP = 2 / 544 ham emails (0.37% false alarm rate), FN = 11 / 355 spam emails (3.10% missed spam rate).
+- Multinomial Naive Bayes: FP = 130 / 3654 ham emails (3.56% false alarm rate), FN = 65 / 3239 spam emails (2.01% missed spam rate).
+- Multi-Layer Perceptron (MLP): FP = 76 / 3654 ham emails (2.08% false alarm rate), FN = 26 / 3239 spam emails (0.80% missed spam rate).
 
 ----------------------------------------------------------------------
 Model Performance Comparison & Analysis:
-- Better-performing model on this test set: Multi-Layer Perceptron (MLP) (F1-score=0.9815, Accuracy=0.9855, Precision=0.9942, Recall=0.9690) compared to Multinomial Naive Bayes (F1-score=0.9495, Accuracy=0.9611, Precision=0.9734, Recall=0.9268).
-- Observed margin: +0.0320 F1-score and +0.0245 Accuracy, with FP=2 vs. 9 and FN=11 vs. 26.
+- Better-performing model on this test set: Multi-Layer Perceptron (MLP) (F1-score=0.9844, Accuracy=0.9852, Precision=0.9769, Recall=0.9920) compared to Multinomial Naive Bayes (F1-score=0.9702, Accuracy=0.9717, Precision=0.9607, Recall=0.9799).
+- Observed margin: +0.0142 F1-score and +0.0135 Accuracy, with FP=76 vs. 130 and FN=26 vs. 65.
 - Why performance can differ without assuming a universal winner:
   * Multinomial Naive Bayes assumes conditional independence among TF-IDF n-grams. It has low variance, trains almost instantaneously, and can outperform neural networks on smaller datasets or when individual token frequencies strongly separate Spam and Ham.
   * Multi-Layer Perceptron (MLP) learns non-linear combinations of TF-IDF features across its two ReLU hidden layers. When enough diverse training emails are available, it can capture multi-word interactions and subtle context that Naive Bayes' independence assumption misses—though on smaller or noisier corpora it can overfit or lose to Naive Bayes.
-  * Here, the SpamAssassin training set (~3.6k emails) provided enough signal for the MLP's hidden layers with early stopping to generalize better, reducing misclassifications from 35 total errors down to 13.
+  * Here, the training corpus provided enough signal for the MLP's hidden layers with early stopping to generalize better, reducing misclassifications from 195 total errors down to 102.

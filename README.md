@@ -44,24 +44,22 @@ Given raw email content (subject and body, which may contain HTML markup, URLs, 
 
 ## Dataset Description and Source
 
-- **Source:** [Apache SpamAssassin Public Corpus](https://spamassassin.apache.org/old/publiccorpus/)
-  - `20030228_easy_ham.tar.bz2` (Ham = `0`)
-  - `20030228_hard_ham.tar.bz2` (Ham = `0`)
-  - `20030228_spam.tar.bz2` (Spam = `1`)
-  - `20050311_spam_2.tar.bz2` (Spam = `1`)
+- **Sources:**
+  1. [Apache SpamAssassin Public Corpus](https://spamassassin.apache.org/old/publiccorpus/) (`20030228_easy_ham`, `20030228_hard_ham` as Ham=`0`; `20030228_spam`, `20050311_spam_2` as Spam=`1`, cached in `data/spamassassin_emails.csv`)
+  2. [Enron-Spam Public Corpus](https://github.com/MWiechmann/enron_spam_data) (`data/enron_spam_data.zip`, covering corporate, meeting, and transactional ham/spam emails)
 - **Dataset Statistics (Observed Pipeline Run):**
-  - Raw parsed emails: **4,646** (saved to `data/spamassassin_emails.csv`)
-  - After missing-value filtering & raw deduplication: **4,540** (`106` duplicates removed)
-  - After text cleaning & post-clean deduplication: **4,493** unique emails
-  - **Training Set (80%):** **3,594** emails (`1,420` Spam, `2,174` Ham)
-  - **Testing Set (20%):** **899** emails (`355` Spam, `544` Ham)
+  - Combined raw emails: **38,362** (`4,646` SpamAssassin + `33,716` Enron-Spam)
+  - After missing/invalid-label filtering (`51`) & raw deduplication (`3,309`): **35,002**
+  - After text cleaning & post-clean deduplication: **34,461** unique emails
+  - **Training Set (80%):** **27,568** emails (`12,955` Spam, `14,613` Ham)
+  - **Testing Set (20%):** **6,893** emails (`3,239` Spam, `3,654` Ham)
 
 ---
 
 ## System Architecture
 
 ```text
-Raw SpamAssassin Corpus (.tar.bz2) / CSV
+SpamAssassin + Enron-Spam Public Corpora
         │
         ▼
 [src/preprocessing.py]
@@ -69,7 +67,7 @@ Raw SpamAssassin Corpus (.tar.bz2) / CSV
   ├─ Missing value & duplicate removal
   ├─ NLTK cleaning (lowercase, HTML/URL/punctuation removal, tokenize, stopwords)
   ├─ Stratified 80:20 Train / Test Split
-  └─ TfidfVectorizer fit ONLY on Train -> transform Train & Test (5,000 features)
+  └─ TfidfVectorizer fit ONLY on Train -> transform Train & Test (8,000 features)
         │
         ├──────────────────────────────┐
         ▼                              ▼
@@ -91,6 +89,7 @@ Raw SpamAssassin Corpus (.tar.bz2) / CSV
 email-spam-classifier/
   data/
     spamassassin_emails.csv
+    enron_spam_data.zip
   models/
     tfidf_vectorizer.joblib
     naive_bayes_model.joblib
@@ -133,7 +132,7 @@ Implemented in `src/preprocessing.py`:
 **TF-IDF (Term Frequency–Inverse Document Frequency)** converts cleaned email text into sparse numerical vectors:
 - **Term Frequency (TF):** Measures how frequently a word or 2-gram appears in an email (using sublinear scaling `1 + log(tf)` via `sublinear_tf=True`).
 - **Inverse Document Frequency (IDF):** Down-weights terms that appear across many emails in the training corpus and emphasizes discriminative terms (e.g., phishing/promotional phrases vs. routine work terminology).
-- **Configuration:** `max_features=5000`, `ngram_range=(1, 2)` (unigrams + bigrams), `min_df=2`, `sublinear_tf=True`.
+- **Configuration:** `max_features=8000`, `ngram_range=(1, 2)` (unigrams + bigrams), `min_df=2`, `sublinear_tf=True`.
 
 ---
 
@@ -142,7 +141,7 @@ Implemented in `src/preprocessing.py`:
 **Multinomial Naive Bayes (`MultinomialNB`)** is a probabilistic linear classifier well suited for discrete/TF-IDF text counts:
 - Estimates class prior probabilities $P(\text{Spam})$ and $P(\text{Ham})$ and class-conditional feature likelihoods $P(w_i \mid y)$ with Laplace smoothing (`alpha=1.0`).
 - Assumes conditional independence between TF-IDF features given the class label.
-- Despite this simplifying assumption, it trains almost instantaneously (`0.0048s` on our dataset), resists overfitting on high-dimensional sparse vocabularies, and provides calibrated class probabilities.
+- Despite this simplifying assumption, it trains almost instantaneously (`0.0117s` on our dataset), resists overfitting on high-dimensional sparse vocabularies, and provides calibrated class probabilities.
 
 ---
 
@@ -150,29 +149,29 @@ Implemented in `src/preprocessing.py`:
 
 **Multi-Layer Perceptron (`MLPClassifier`)** is a feed-forward neural network capable of learning non-linear combinations of TF-IDF features:
 - **Architecture:**
-  - **Input Layer:** `5,000` neurons (TF-IDF unigram/bigram features)
+  - **Input Layer:** `8,000` neurons (TF-IDF unigram/bigram features)
   - **Hidden Layer 1:** `128` neurons with **ReLU** activation
   - **Hidden Layer 2:** `64` neurons with **ReLU** activation
   - **Output Layer:** Binary classification head (`Spam` vs. `Ham`)
 - **Optimization & Regularization:**
   - Optimizer: **Adam** (`solver="adam"`, `learning_rate_init=0.001`)
   - L2 penalty: `alpha=0.0001`
-  - **Early Stopping:** Enabled (`early_stopping=True`, `validation_fraction=0.1`, `n_iter_no_change=5`, `max_iter=50`), stopping training at epoch `16/50` (`best_validation_score_=0.9972`, duration `8.2428s`).
+  - **Early Stopping:** Enabled (`early_stopping=True`, `validation_fraction=0.1`, `n_iter_no_change=5`, `max_iter=50`), stopping training at epoch `8/50` (`best_validation_score_=0.9877`, duration `33.7221s`).
 
 ---
 
 ## Model Evaluation Metrics
 
-Evaluated on the **899** holdout test emails (`544` Ham, `355` Spam) via `src/evaluate.py`:
+Evaluated on the **6,893** holdout test emails (`3,654` Ham, `3,239` Spam) via `src/evaluate.py`:
 
 | Model | Accuracy | Precision | Recall | F1-Score | TN | FP | FN | TP |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Multinomial Naive Bayes** | 0.9611 | 0.9734 | 0.9268 | 0.9495 | 535 | 9 | 26 | 329 |
-| **Multi-Layer Perceptron (MLP)** | 0.9855 | 0.9942 | 0.9690 | 0.9815 | 542 | 2 | 11 | 344 |
+| **Multinomial Naive Bayes** | 0.9717 | 0.9607 | 0.9799 | 0.9702 | 3524 | 130 | 65 | 3174 |
+| **Multi-Layer Perceptron (MLP)** | 0.9852 | 0.9769 | 0.9920 | 0.9844 | 3578 | 76 | 26 | 3213 |
 
-- **False Positives (FP):** Legitimate emails flagged as Spam (`9 / 544 = 1.65%` for Naive Bayes; `2 / 544 = 0.37%` for MLP).
-- **False Negatives (FN):** Spam emails missed and left in the inbox (`26 / 355 = 7.32%` for Naive Bayes; `11 / 355 = 3.10%` for MLP).
-- **Comparison Summary:** On this dataset (`3,594` training emails), the MLP achieved `+0.0320` higher F1-score and `+0.0245` higher accuracy by capturing non-linear word/phrase interactions across its hidden layers, whereas Naive Bayes remains a strong, near-instant baseline that can rival or outperform neural networks on smaller datasets.
+- **False Positives (FP):** Legitimate emails flagged as Spam (`130 / 3,654 = 3.56%` for Naive Bayes; `76 / 3,654 = 2.08%` for MLP).
+- **False Negatives (FN):** Spam emails missed and left in the inbox (`65 / 3,239 = 2.01%` for Naive Bayes; `26 / 3,239 = 0.80%` for MLP).
+- **Comparison Summary:** On this dataset (`27,568` training emails), the MLP achieved `+0.0142` higher F1-score and `+0.0135` higher accuracy by capturing non-linear word/phrase interactions across its hidden layers, reducing total errors from `195` down to `102`, while Naive Bayes remains a fast, competitive baseline.
 
 ---
 

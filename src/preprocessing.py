@@ -26,7 +26,7 @@ from urllib.request import urlretrieve
 
 import nltk
 from nltk.corpus import stopwords
-from nltk.tokenize import word_tokenize
+from nltk.tokenize import PunktTokenizer, TreebankWordTokenizer
 import numpy as np
 import pandas as pd
 from scipy.sparse import spmatrix
@@ -38,6 +38,11 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_CSV_PATH = DEFAULT_DATA_DIR / "spamassassin_emails.csv"
+DEFAULT_ENRON_ZIP_PATH = DEFAULT_DATA_DIR / "enron_spam_data.zip"
+ENRON_SPAM_URL = "https://raw.githubusercontent.com/MWiechmann/enron_spam_data/master/enron_spam_data.zip"
+
+_SENT_TOKENIZER: Optional[PunktTokenizer] = None
+_WORD_TOKENIZER = TreebankWordTokenizer()
 
 # SpamAssassin Public Corpus archives (Apache Software Foundation)
 SPAMASSASSIN_ARCHIVES: Dict[str, Tuple[str, int]] = {
@@ -125,6 +130,23 @@ def get_english_stopwords() -> Set[str]:
         raise RuntimeError(
             "NLTK 'stopwords' corpus is unavailable. Run nltk.download('stopwords')."
         ) from exc
+
+
+def _get_sentence_tokenizer() -> PunktTokenizer:
+    """Lazily load and cache the NLTK Punkt English sentence tokenizer."""
+    global _SENT_TOKENIZER
+    if _SENT_TOKENIZER is None:
+        download_nltk_resources()
+        _SENT_TOKENIZER = PunktTokenizer("english")
+    return _SENT_TOKENIZER
+
+
+def _tokenize_text(text: str) -> Iterable[str]:
+    """Tokenize text identically to nltk.word_tokenize using cached tokenizers."""
+    sent_tokenizer = _get_sentence_tokenizer()
+    for sentence in sent_tokenizer.tokenize(text):
+        for token in _WORD_TOKENIZER.tokenize(sentence):
+            yield token
 
 
 def _extract_email_text(raw_bytes: bytes) -> str:
@@ -319,34 +341,91 @@ def _normalize_label(value: object) -> Optional[int]:
     return _LABEL_MAP.get(normalized)
 
 
+def download_enron_corpus(
+    output_zip: Path = DEFAULT_ENRON_ZIP_PATH,
+    force_download: bool = False,
+) -> Path:
+    """Download the public Enron-Spam dataset archive if not already present."""
+    output_zip = Path(output_zip)
+    if output_zip.exists() and not force_download:
+        logger.info("Using existing Enron-Spam archive at %s", output_zip)
+        return output_zip
+
+    output_zip.parent.mkdir(parents=True, exist_ok=True)
+    logger.info("Downloading Enron-Spam corpus from %s...", ENRON_SPAM_URL)
+    try:
+        urlretrieve(ENRON_SPAM_URL, output_zip)
+    except (URLError, OSError) as exc:
+        if output_zip.exists():
+            output_zip.unlink(missing_ok=True)
+        raise RuntimeError(
+            f"Failed to download Enron-Spam dataset from {ENRON_SPAM_URL}."
+        ) from exc
+
+    return output_zip
+
+
+def _load_enron_dataframe(zip_path: Path) -> pd.DataFrame:
+    """Load and standardize the Enron-Spam archive into ['text', 'label']."""
+    df = pd.read_csv(zip_path, compression="zip", encoding="utf-8")
+    if "Subject" in df.columns and "Message" in df.columns:
+        text_series = (df["Subject"].fillna("") + "\n" + df["Message"].fillna("")).str.strip()
+    else:
+        raise ValueError(f"Unexpected Enron-Spam columns: {list(df.columns)}")
+
+    label_col = "Spam/Ham" if "Spam/Ham" in df.columns else _resolve_columns(df)[1]
+    return pd.DataFrame({"text": text_series, "label": df[label_col]})
+
+
 def load_dataset(
     filepath: Optional[Path] = None,
     text_col: Optional[str] = None,
     label_col: Optional[str] = None,
     auto_download: bool = True,
 ) -> pd.DataFrame:
-    """Load an email spam dataset using Pandas and standardize columns to ['text', 'label'].
+    """Load email spam dataset(s) using Pandas and standardize columns to ['text', 'label'].
 
-    Args:
-        filepath: Path to a CSV dataset file. Defaults to data/spamassassin_emails.csv.
-        text_col: Optional explicit name of the email text column.
-        label_col: Optional explicit name of the label column.
-        auto_download: If True and the default dataset is missing, download the
-            SpamAssassin public corpus automatically.
-
-    Returns:
-        DataFrame with standardized columns 'text' (str) and 'label' (int: 1=Spam, 0=Ham).
+    When filepath is None, combines the SpamAssassin public corpus and the Enron-Spam
+    public corpus so models learn from both mailing-list and corporate/transactional emails.
     """
-    target_path = Path(filepath) if filepath is not None else DEFAULT_CSV_PATH
+    if filepath is None:
+        sa_path = DEFAULT_CSV_PATH
+        enron_path = DEFAULT_ENRON_ZIP_PATH
 
-    if not target_path.exists():
-        if filepath is None and auto_download:
-            target_path = download_spamassassin_corpus(
-                data_dir=target_path.parent,
-                output_csv=target_path,
+        if not sa_path.exists():
+            if auto_download:
+                sa_path = download_spamassassin_corpus(
+                    data_dir=sa_path.parent,
+                    output_csv=sa_path,
+                )
+            else:
+                raise FileNotFoundError(f"Dataset file not found: {sa_path}")
+
+        if not enron_path.exists():
+            if auto_download:
+                enron_path = download_enron_corpus(output_zip=enron_path)
+            else:
+                logger.warning(
+                    "Enron-Spam archive not found at %s; loading SpamAssassin dataset only.",
+                    enron_path,
+                )
+
+        sa_df = pd.read_csv(sa_path, encoding="utf-8")[["text", "label"]]
+        if enron_path.exists():
+            enron_df = _load_enron_dataframe(enron_path)
+            combined = pd.concat([sa_df, enron_df], ignore_index=True)
+            logger.info(
+                "Loaded combined public corpora: SpamAssassin=%d, Enron-Spam=%d, total=%d",
+                len(sa_df),
+                len(enron_df),
+                len(combined),
             )
-        else:
-            raise FileNotFoundError(f"Dataset file not found: {target_path}")
+            return combined
+        return sa_df
+
+    target_path = Path(filepath)
+    if not target_path.exists():
+        raise FileNotFoundError(f"Dataset file not found: {target_path}")
 
     if target_path.is_dir():
         raise IsADirectoryError(f"Expected a CSV file path, got directory: {target_path}")
@@ -458,10 +537,10 @@ def clean_text(text: object, stop_words: Optional[Set[str]] = None) -> str:
 
     # Step 5: Tokenize the text using NLTK
     try:
-        tokens = word_tokenize(normalized)
+        tokens = list(_tokenize_text(normalized))
     except LookupError:
         download_nltk_resources()
-        tokens = word_tokenize(normalized)
+        tokens = list(_tokenize_text(normalized))
 
     # Step 6: Remove stopwords
     filtered_tokens = [token for token in tokens if token not in stop_words and token.strip()]
@@ -502,7 +581,7 @@ def preprocess_dataset(
 
 
 def build_tfidf_vectorizer(
-    max_features: int = 5000,
+    max_features: int = 8000,
     ngram_range: Tuple[int, int] = (1, 2),
     min_df: int = 2,
     sublinear_tf: bool = True,
