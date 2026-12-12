@@ -324,22 +324,7 @@ def main() -> None:
     _inject_styles()
 
     st.title("Email Spam Detection System")
-    st.markdown(
-        "Classify emails as **Spam** or **Not Spam** using NLTK text preprocessing, "
-        "TF-IDF feature extraction, and pre-trained **Multinomial Naive Bayes** and "
-        "**Multi-Layer Perceptron (MLP)** classifiers."
-    )
-
-    with st.sidebar:
-        st.header("System Overview")
-        st.markdown(
-            "- **Datasets:** SpamAssassin + Enron-Spam Corpora\n"
-            "- **Split:** 80% Train / 20% Test\n"
-            "- **Features:** TF-IDF (8,000 n-grams)\n"
-            "- **Models:** Multinomial NB & MLP (ReLU + Adam)"
-        )
-        st.divider()
-        st.caption("Models and TF-IDF vectorizer are loaded once from `models/` and cached in memory.")
+    st.caption("Detect whether an email is Spam or Not Spam.")
 
     try:
         vectorizer, models = get_cached_artifacts()
